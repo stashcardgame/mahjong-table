@@ -100,8 +100,8 @@ h3{font-size:16px;margin:4px 0 2px}.note{font-size:14px;color:var(--soft)}
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const W=['East','South','West','North'],G=['東','南','西','北'],KEY='mahjong-table-v1',ALL=[0,1,2,3];
 const clone=o=>JSON.parse(JSON.stringify(o));
-const RULES={v:7,start:6000,win:50,limit:0,tens:'up',bank:2,exempt:true,losers:true,once:[['Kong',300],['Am kong',600]],onceBank:false,maxd:0,rounds:4,dir:'anti',dice:3,table:'jade',glyph:'zh',stayWin:true,stayDraw:true,face:true,
- pts:[['Pong',2],['Special pong',4],['Kong',8]]};
+const RULES={v:8,start:6000,win:50,limit:0,tens:'up',bank:2,exempt:true,losers:true,once:[['Kong',300],['Am kong',600]],onceBank:false,maxd:0,rounds:4,dir:'anti',dice:3,table:'jade',glyph:'zh',stayWin:true,stayDraw:true,face:true,
+ pts:[['Pong',4],['Special pong',4],['Kong',8]]};
 const blank=()=>({b:0,d:0,n:{},ops:[],lim:false,on:false});
 const fresh=(names,r)=>({names,r,bal:ALL.map(()=>r.start),banker:0,first:0,round:0,rep:0,sc:ALL.map(blank),win:-1,last:null,log:[]});
 let S=fresh(['Player 1','Player 2','Player 3','Player 4'],clone(RULES)),U={sheet:null,settle:false};
@@ -160,7 +160,7 @@ function scoreSheet(p){const c=S.sc[p],w=S.win===p;
  return hd(`${esc(S.names[p])}'s score`,`<button id="clr" data-a="clear">Clear</button>`)+`<div class="bd"><div class="calc"><div class="col">
  <div class="sum"><span>${formula(p)}</span><b>${num(score(p))}</b></div>
  <div class="row"><button class="win" style="flex:1" id="won" data-a="won" aria-pressed="${w}">I went mahjong${S.r.win?' +'+S.r.win:''}</button>${S.r.limit?`<button id="lim" data-a="lim" aria-pressed="${c.lim}">Limit hand</button>`:''}</div>
- </div><div class="steps">${step('b','Base',c.b,10,'10 each')}${S.r.pts.map(([n,v],j)=>step('p'+j,n,c.n['p'+j]||0,1,`+${v} each`)).join('')}${step('d','Doubles',c.d,1)}${raw(p)!==base(p)?`<p class="note">${raw(p)} points, counts as ${base(p)}</p>`:''}</div></div></div>
+ </div><div class="steps">${S.r.pts.map(([n,v],j)=>step('p'+j,n,c.n['p'+j]||0,1,`+${v} each`)).join('')}${step('b','Extra',c.b,10,'10 each')}${step('d','Doubles',c.d,1)}${raw(p)!==base(p)?`<p class="note">${raw(p)} points, counts as ${base(p)}</p>`:''}</div></div></div>
  <div class="ft"><button id="opb" data-a="opback" ${c.ops.length?'':'disabled'}>Undo</button><button class="go" id="done" data-a="done">Done, ${num(score(p))}</button></div>`}
 const inp=(id,l,v,x='type="number" inputmode="numeric" min="0"')=>`<label for="${id}">${l}<input id="${id}" ${x} value="${esc(v)}"></label>`;
 const chk=(id,l)=>`<label for="r-${id}">${l}<input type="checkbox" id="r-${id}" ${S.r[id]?'checked':''}></label>`;
@@ -248,6 +248,7 @@ const boot=d=>{let o=d?.S;if(!good(o))try{o=JSON.parse(localStorage.getItem(KEY)
  if(!(o.r.v>=5)){o.r.v=5;o.r.pts=clone(RULES.pts);delete o.r.dbl;o.sc.forEach(c=>{c.n={};c.ops=[]});if(d?.U)d.U.sheet=null}
  if(!(o.r.v>=6)){o.r.v=6;o.r.once=RULES.once.map(([n,v])=>[n,o.r.once?.find(x=>x[0]===n)?.[1]??v]);if(d?.U)d.U.sheet=null}
  if(!(o.r.v>=7)){o.r.v=7;const fix=c=>{c.b=Math.max(0,(o.r.pts||[]).reduce((t,[,v],j)=>t-v*(c.n?.['p'+j]||0),c.b));c.ops=[]};o.sc.forEach(fix);o.log?.forEach(e=>e.was?.sc?.forEach(fix));if(d?.U)d.U.sheet=null}
+ if(!(o.r.v>=8)){o.r.v=8;o.r.pts?.forEach(p=>{if(p[0]==='Pong'&&p[1]===2)p[1]=4})}
  S={...S,...o,r:{...clone(RULES),...o.r}};if(d?.U)U=d.U}render()};
 boot();
 // Keep the screen on during play, ask the browser to keep the saved game, and work offline
