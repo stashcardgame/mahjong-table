@@ -70,9 +70,9 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-i
 .bd{flex:1;overflow-y:auto;padding:2px 14px 10px;overscroll-behavior:contain}
 .card button{background:var(--key);border:1px solid var(--line)}.card button.go,.card button[aria-pressed=true]{background:var(--go);color:var(--goink);border-color:var(--go)}
 .card button.win[aria-pressed=true]{background:#b8261f;border-color:#b8261f;color:#fff}
-.ft button{min-height:50px}.ft .go{flex:1}
+.ft button{min-height:50px}.ft .go{flex:1}.ft{align-items:stretch}.ft small{display:block;font-weight:400;font-size:13px}.fin{margin:12px 0}.fin div{display:grid;grid-template-columns:minmax(0,1fr) auto 84px;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}.fin span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fin b{font-size:22px}.fin small{text-align:right;color:var(--soft)}
 .calc{display:grid;gap:10px 18px}.col{display:grid;gap:10px;align-content:start}
-@container face (min-aspect-ratio:1/1){.calc{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@container face (min-aspect-ratio:1/1){.calc{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr}.steps{grid-area:1/2/3/3}}.calc{row-gap:0}.pw button{flex:1;padding:4px;font-size:15px}.dbl .st{border:0}.steps .st:last-child{border-bottom:1px solid var(--line)!important}
 .sum{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-bottom:2px solid var(--line);padding-bottom:6px}
 .sum span{color:var(--soft)}.sum sup{font-weight:700;color:var(--text)}.sum b{font-size:42px;line-height:1.05}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.row>span{flex:1}.row>output{width:40px;text-align:center;font-weight:700;font-size:22px}
@@ -100,10 +100,10 @@ h3{font-size:16px;margin:4px 0 2px}.note{font-size:14px;color:var(--soft)}
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const W=['East','South','West','North'],G=['東','南','西','北'],KEY='mahjong-table-v1',ALL=[0,1,2,3];
 const clone=o=>JSON.parse(JSON.stringify(o));
-const RULES={v:9,start:6000,win:50,limit:0,tens:'up',bank:2,exempt:true,losers:true,once:[['Kong',300],['Am kong',600]],onceBank:false,maxd:0,rounds:4,dir:'anti',dice:3,table:'jade',glyph:'zh',stayWin:true,stayDraw:true,face:true,
- pts:[['Pong',4],['Kong',8]]};
-const blank=()=>({b:0,d:0,n:{},ops:[],lim:false,on:false});
-const fresh=(names,r)=>({names,r,bal:ALL.map(()=>r.start),banker:0,first:0,round:0,rep:0,sc:ALL.map(blank),win:-1,last:null,log:[]});
+const RULES={v:10,start:6000,win:50,limit:0,tens:'up',bank:2,exempt:true,losers:true,once:[['Kong',300],['Am kong',600]],onceBank:false,maxd:0,rounds:4,dir:'anti',dice:3,table:'jade',glyph:'zh',pw:500,pws:4000,streak:7,bust:true,draw:'ask',stayWin:true,face:true,
+ pts:[['Pong',4],['Kong',8],['Flower or animal',4],['Other',2]]};
+const blank=()=>({b:0,d:0,n:{},ops:[],lim:false,on:false,pw:0});
+const fresh=(names,r)=>({names,r,bal:ALL.map(()=>r.start),banker:0,first:0,round:0,rep:0,streak:0,sc:ALL.map(blank),win:-1,last:null,log:[]});
 let S=fresh(['Player 1','Player 2','Player 3','Player 4'],clone(RULES)),U={sheet:null,settle:false};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const sgn=()=>S.r.dir==='anti'?1:-1,wind=i=>((i-S.banker)*sgn()+4)%4,handNo=()=>((S.banker-S.first)*sgn()+4)%4+1,num=n=>n.toLocaleString('en-AU'),sg=n=>(n>0?'+':n<0?'−':'')+num(Math.abs(n));
@@ -111,32 +111,39 @@ const bonus=i=>S.win===i?S.r.win:0;
 const raw=i=>S.r.pts.reduce((t,[,v],j)=>t+v*(S.sc[i].n['p'+j]||0),S.sc[i].b);
 const base=i=>Math[S.r.tens==='near'?'round':'ceil'](raw(i)/10)*10;
 const dd=i=>S.r.maxd?Math.min(S.sc[i].d,S.r.maxd):S.sc[i].d;
-const score=i=>{const c=S.sc[i],L=S.r.limit;if(c.lim&&L)return L;const v=(base(i)+bonus(i))*2**dd(i);return L?Math.min(L,v):v};
+// Peng-Wu pays a flat amount: 1 is the ordinary hand, 2 is all in one suit
+const flat=i=>S.win===i?S.sc[i].pw||0:0,FN=['','Peng-Wu','One-suit Peng-Wu'];
+const score=i=>{const c=S.sc[i],L=S.r.limit,pw=flat(i);if(pw)return pw===1?S.r.pw:S.r.pws;if(c.lim&&L)return L;const v=(base(i)+bonus(i))*2**dd(i);return L?Math.min(L,v):v};
 const has=i=>S.sc[i].on;
 
 // Every payment for the hand, as {f:payer, t:receiver, a:amount}
 function payments(){
  const w=S.win,out=[],m=(a,b)=>a===S.banker||b===S.banker?S.r.bank:1,add=(f,t,a)=>{if(a<0)[f,t,a]=[t,f,-a];if(a)out.push({f,t,a})};
  const los=ALL.filter(i=>i!==w);
- for(const i of los)add(i,w,score(w)*m(i,w));
+ for(const i of los)add(i,w,score(w)*(flat(w)===2?1:m(i,w)));
  if(!S.r.exempt)for(const i of los)add(w,i,score(i)*m(i,w));
  if(S.r.losers)los.forEach((a,x)=>los.slice(x+1).forEach(b=>add(b,a,(score(a)-score(b))*m(a,b))));
  return out}
 const nets=ps=>ALL.map(i=>ps.reduce((s,p)=>s+(p.t===i?p.a:0)-(p.f===i?p.a:0),0));
 function record(title,d){
- const {bal,banker,first,round,rep,sc,win,last}=S;
- S.log.push({title,d,was:clone({bal,banker,first,round,rep,sc,win,last})});
+ const {bal,banker,first,round,rep,streak=0,sc,win,last}=S;
+ S.log.push({title,d,was:clone({bal,banker,first,round,rep,streak,sc,win,last})});
  S.bal=S.bal.map((b,i)=>b+d[i]);S.last=d}
-function nextHand(stay){
- if(stay)S.rep++;else{S.rep=0;S.banker=(S.banker+sgn()+4)%4;if(S.banker===S.first){S.round=(S.round+1)%S.r.rounds;toast(S.round?W[S.round]+' round begins':'Game finished. Starting a new East round')}}
- S.sc=ALL.map(blank);S.win=-1;U.settle=false}
+function nextHand(stay){let done=false;
+ if(stay)S.rep++;else{S.rep=0;S.banker=(S.banker+sgn()+4)%4;if(S.banker===S.first){S.round=(S.round+1)%S.r.rounds;done=!S.round;if(S.round)toast(W[S.round]+' round begins')}}
+ S.sc=ALL.map(blank);S.win=-1;U.settle=false;return done}
+// The game also ends when someone runs out, or the banker wins seven in a row
+function finish(before,done,champ){
+ const out=S.r.bust?ALL.filter(i=>S.bal[i]<=0&&before[i]>0):[];
+ const why=champ!=null?`${S.names[champ]} won ${S.r.streak} hands in a row as banker and is the overall winner.`:out.length?`${out.map(i=>S.names[i]).join(' and ')} ran out of points.`:done?'All the rounds have been played.':'';
+ if(why)open({k:'over',why})}
 const handName=()=>`${W[S.round]} round, hand ${handNo()}`;
 let tt;function toast(m){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2200)}
 
 const gl=i=>S.r.glyph==='zh'?G[i]:W[i][0];
 const rot=i=>S.r.face?[0,-90,180,90][i]:0;
 const face=(deg,html)=>`<div class="face ${deg%180?'side':''}" style="--r:${deg}deg">${html}</div>`;
-const formula=i=>{const c=S.sc[i];const w=bonus(i);return c.lim&&S.r.limit?'Limit hand':`${w?`(${w} + ${num(base(i))})`:num(base(i))} × 2<sup>${dd(i)}</sup>`};
+const formula=i=>{const c=S.sc[i];const w=bonus(i);return flat(i)?FN[flat(i)]:c.lim&&S.r.limit?'Limit hand':`${w?`(${w} + ${num(base(i))})`:num(base(i))} × 2<sup>${dd(i)}</sup>`};
 
 function board(){document.documentElement.dataset.table=S.r.table;
  const ps=U.settle?payments():[],nt=nets(ps);
@@ -160,7 +167,8 @@ function scoreSheet(p){const c=S.sc[p],w=S.win===p;
  return hd(`${esc(S.names[p])}'s score`,`<button id="clr" data-a="clear">Clear</button>`)+`<div class="bd"><div class="calc"><div class="col">
  <div class="sum"><span>${formula(p)}</span><b>${num(score(p))}</b></div>
  <div class="row"><button class="win" style="flex:1" id="won" data-a="won" aria-pressed="${w}">I went mahjong${S.r.win?' +'+S.r.win:''}</button>${S.r.limit?`<button id="lim" data-a="lim" aria-pressed="${c.lim}">Limit hand</button>`:''}</div>
- </div><div class="steps">${S.r.pts.map(([n,v],j)=>step('p'+j,n,c.n['p'+j]||0,1,`+${v} each`)).join('')}${step('b','Extra',c.b,10,'10 each')}${step('d','Doubles',c.d,1)}${raw(p)!==base(p)?`<p class="note">${raw(p)} points, counts as ${base(p)}</p>`:''}</div></div></div>
+ ${w?`<div class="row pw">${[1,2].map(k=>`<button id="pw${k}" data-a="pw" data-v="${k}" aria-pressed="${c.pw===k}">${k===1?'Peng-Wu '+num(S.r.pw):'One suit '+num(S.r.pws)}</button>`).join('')}</div>`:''}
+ </div>${flat(p)?`<p class="note">Flat score. Points, doubles and the ${S.r.win} for winning aren’t added.</p>`:`<div class="steps">${S.r.pts.map(([n,v],j)=>step('p'+j,n,c.n['p'+j]||0,1,`+${v} each`)).join('')}${step('b','Extra',c.b,10,'10 each')}</div><div class="dbl">${step('d','Doubles',c.d,1)}${raw(p)!==base(p)?`<p class="note">${raw(p)} points, counts as ${base(p)}</p>`:''}</div>`}</div></div>
  <div class="ft"><button id="opb" data-a="opback" ${c.ops.length?'':'disabled'}>Undo</button><button class="go" id="done" data-a="done">Done, ${num(score(p))}</button></div>`}
 const inp=(id,l,v,x='type="number" inputmode="numeric" min="0"')=>`<label for="${id}">${l}<input id="${id}" ${x} value="${esc(v)}"></label>`;
 const chk=(id,l)=>`<label for="r-${id}">${l}<input type="checkbox" id="r-${id}" ${S.r[id]?'checked':''}></label>`;
@@ -172,8 +180,9 @@ const TABS=[['players','Players'],['winds','Winds'],['rules','Rules'],['points',
 const TAB={
 players:()=>{const r=S.r;return `<section><h3>Names, balances and banker</h3>${ALL.map(i=>`<div class="pl"><input id="nm-${i}" aria-label="Name of player ${i+1}" maxlength="16" value="${esc(S.names[i])}"><input id="ba-${i}" aria-label="Balance of player ${i+1}" type="number" value="${S.bal[i]}"><button id="bker-${i}" data-a="bker" data-v="${i}" aria-pressed="${i===S.banker}">Banker</button></div>`).join('')}<p class="note">Listed ${r.dir==='anti'?'anticlockwise':'from the bottom, anticlockwise'} around the screen. To swap seats, tap a player’s wind tile on the table.</p></section>
 <section><h3>New game</h3>${inp('r-start','Starting balance',r.start)}<button id="new" data-a="new">${U.sure==='new'?'Tap again to clear balances and history':'Start new game'}</button></section>`},
-winds:()=>windBody()+`<section><h3>When the bank moves</h3>${chk('stayWin','Banker stays after winning')}${chk('stayDraw','Banker stays after a drawn hand')}${sel('r-dir','Winds pass',[['anti','Anticlockwise'],['clock','Clockwise']],S.r.dir)}${sel('r-rounds','Rounds in a game',[[1,'1, East only'],[2,'2, East and South'],[4,'4, all winds']],S.r.rounds)}</section>`,
-rules:()=>{const r=S.r;return `<section><h3>Scoring a hand</h3>${inp('r-win','Base for a win',r.win)}${sel('r-tens','Round the base, before doubles',[['up','Up to the next 10'],['near','To the nearest 10']],r.tens)}${inp('r-maxd','Most doubles that count (0 for no cap)',r.maxd)}${inp('r-limit','Limit per hand (0 for none)',r.limit)}</section>
+winds:()=>windBody()+`<section><h3>When the bank moves</h3>${chk('stayWin','Banker stays after winning')}${sel('r-draw','After a drawn hand',[['ask','Ask who took the last tile'],['stay','Bank stays'],['pass','Bank passes']],S.r.draw)}${sel('r-dir','Winds pass',[['anti','Anticlockwise'],['clock','Clockwise']],S.r.dir)}${sel('r-rounds','Rounds in a game',[[1,'1, East only'],[2,'2, East and South'],[4,'4, all winds']],S.r.rounds)}</section>`,
+rules:()=>{const r=S.r;return `<section><h3>Scoring a hand</h3>${inp('r-win','Base for a win',r.win)}${sel('r-tens','Round the base, before doubles',[['up','Up to the next 10'],['near','To the nearest 10']],r.tens)}${inp('r-maxd','Most doubles that count (0 for no cap)',r.maxd)}${inp('r-limit','Limit per hand (0 for none)',r.limit)}${inp('r-pw','Peng-Wu, flat score',r.pw)}${inp('r-pws','One-suit Peng-Wu, same from everyone',r.pws)}</section>
+<section><h3>Ending the game</h3>${inp('r-streak','Banker wins in a row (0 for never)',r.streak)}${chk('bust','When a player runs out')}</section>
 <section><h3>Who pays</h3>${sel('r-bank','Banker pays and receives',[[1,'Same as others'],[2,'Double'],[3,'Triple']],r.bank)}${chk('exempt','Winner is exempt from losers’ charges')}${chk('losers','Losers settle the difference with each other')}</section>
 <section><h3>Kong payments, from each player</h3>${inp('i-once-0-1','Kong',r.once[0][1])}${inp('i-once-1-1','Am kong',r.once[1][1])}${chk('onceBank','Banker’s rate applies to these too')}</section>
 <section><h3>Dice</h3>${sel('r-dice','Number of dice',[1,2,3,4].map(n=>[n,n]),r.dice)}</section>
@@ -186,7 +195,8 @@ function moreSheet(){const t=TAB[U.more]?U.more:'players';
 function playerSheet(p){return hd(W[wind(p)]+' seat')+`<div class="bd"><div class="set"><section><label for="nm-${p}">Name<input id="nm-${p}" maxlength="16" value="${esc(S.names[p])}"></label><label for="ba-${p}">Balance<input id="ba-${p}" type="number" value="${S.bal[p]}"></label>
 <button id="bker-${p}" data-a="bker" data-v="${p}" aria-pressed="${p===S.banker}">${p===S.banker?'Is the banker':'Make banker'}</button></section>
 <section><h3>Swap seats with</h3><div class="chips">${others(p).map(([i,n])=>`<button id="swap-${i}" data-a="swap" data-v="${i}"><span>${esc(n)}</span></button>`).join('')}</div><p class="note">Names, balances and history move with the players. The winds stay with the seats.</p></section></div></div>`}
-function drawSheet(){return hd('No winner yet')+`<div class="bd"><p>Nobody has tapped “I went mahjong” in their score. If the wall ran out, record a drawn hand with no payments.</p></div><div class="ft"><button class="go" id="drawn" data-a="drawn">Record drawn hand</button></div>`}
+function drawSheet(){const ask=S.r.draw==='ask',nx=esc(S.names[(S.banker+sgn()+4)%4]);return hd('No winner yet')+`<div class="bd"><p>Nobody has tapped “I went mahjong”. If the wall ran out, record a drawn hand with no payments.${ask?` Who took the last tile?`:''}</p></div><div class="ft col2">${ask||S.r.draw==='stay'?`<button class="go" id="dr-stay" data-a="drawn" data-v="stay">${ask?esc(S.names[S.banker])+' (banker)':'Record drawn hand'}<small>Bank stays</small></button>`:''}${ask||S.r.draw==='pass'?`<button class="go" id="dr-pass" data-a="drawn" data-v="pass">${ask?'Someone else':'Record drawn hand'}<small>Bank passes to ${nx}</small></button>`:''}</div>`}
+function overSheet(){const o=[...ALL].sort((a,b)=>S.bal[b]-S.bal[a]);return hd('Game over')+`<div class="bd"><p>${esc(U.sheet.why)}</p><div class="fin">${o.map(i=>`<div><span>${esc(S.names[i])}</span><b>${num(S.bal[i]).replace('-','−')}</b><small>${sg(S.bal[i]-S.r.start)}</small></div>`).join('')}</div><p class="note">Close this to keep playing with these balances.</p></div><div class="ft"><button id="ou" data-a="overundo">Undo</button><button class="go" id="new" data-a="new">${U.sure==='new'?'Tap again to clear this game':'Start new game'}</button></div>`}
 
 const PIP=[[],[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]];
 const d6=()=>{const a=new Uint8Array(1);do crypto.getRandomValues(a);while(a[0]>251);return a[0]%6+1};
@@ -194,7 +204,7 @@ const die=n=>`<div class="die${n===1||n===4?' red':''}${n===1?' one':''}" role="
 function diceSheet(){const v=U.sheet.v,t=v.reduce((a,b)=>a+b);return `<div class="bd"><div class="tot up" aria-hidden="true">${t}</div><div class="trio">${v.map(die).join('')}</div><div class="tot" role="status" aria-label="Total ${t}">${t}</div></div><div class="seg"><button class="go" id="again" data-a="roll">Roll again</button><button id="x" data-a="close">Close</button></div>`}
 function sheet(){const s=U.sheet,o=$('ov');$('board').inert=!!s;if(!s){o.hidden=true;o.innerHTML='';return}
  const top=o.hidden?0:o.querySelector('.bd')?.scrollTop||0;
- const deg=s.k==='score'?rot(s.p):0,h={score:()=>scoreSheet(s.p),more:moreSheet,player:()=>playerSheet(s.p),draw:drawSheet,dice:diceSheet}[s.k]();
+ const deg=s.k==='score'?rot(s.p):0,h={score:()=>scoreSheet(s.p),more:moreSheet,player:()=>playerSheet(s.p),draw:drawSheet,over:overSheet,dice:diceSheet}[s.k]();
  o.hidden=false;o.innerHTML=face(deg,`<div class="card ${s.k==='dice'?'dice':''}" role="dialog" aria-modal="true">${h}</div>`);o.querySelector('.bd').scrollTop=top}
 function render(){const id=document.activeElement?.id;board();sheet();save();if(id)$(id)?.focus({preventScroll:true})}
 const open=s=>{$('toast').classList.remove('on');U.sheet=s;U.sure=null;$('ov').hidden=true;render();$('x')?.focus({preventScroll:true})};
@@ -204,12 +214,12 @@ const forget=()=>S.sc.forEach(c=>{c.n={};c.ops=[]});
 
 const A={
  score:v=>open({k:'score',p:+v}),
- kong:v=>{const [p,j]=v.split('-').map(Number),[n,a]=S.r.once[j],d=[0,0,0,0];for(const i of others(p).map(o=>o[0])){const x=a*(S.r.onceBank&&(i===S.banker||p===S.banker)?S.r.bank:1);d[p]+=x;d[i]-=x}
-  record(`${S.names[p]}: ${n}, ${num(a)} from each`,d);toast(S.log.at(-1).title)},
+ kong:v=>{const b=S.bal,[p,j]=v.split('-').map(Number),[n,a]=S.r.once[j],d=[0,0,0,0];for(const i of others(p).map(o=>o[0])){const x=a*(S.r.onceBank&&(i===S.banker||p===S.banker)?S.r.bank:1);d[p]+=x;d[i]-=x}
+  record(`${S.names[p]}: ${n}, ${num(a)} from each`,d);toast(S.log.at(-1).title);finish(b,false)},
  more:()=>{U.more='players';open({k:'more'})},winds:()=>{U.more='winds';open({k:'more'})},player:v=>open({k:'player',p:+v}),
- bker:v=>{S.banker=+v;S.rep=0;if(!S.log.some(l=>l.title.includes(' round, hand ')))S.first=S.banker},rwind:v=>{S.round=+v},fbker:v=>{S.first=+v},
+ bker:v=>{S.banker=+v;S.rep=0;S.streak=0;if(!S.log.some(l=>l.title.includes(' round, hand ')))S.first=S.banker},rwind:v=>{S.round=+v},fbker:v=>{S.first=+v},
  swap:v=>{const a=U.sheet.p,b=+v,x=l=>{if(l)[l[a],l[b]]=[l[b],l[a]]},w=o=>{x(o.bal);x(o.sc);x(o.last);o.win=o.win===a?b:o.win===b?a:o.win};
-  x(S.names);w(S);
+  x(S.names);w(S);if(a===S.banker||b===S.banker)S.streak=0;
   for(const e of S.log){if(e.d!==S.last)x(e.d);w(e.was)}
   close();toast(S.names[a]+' and '+S.names[b]+' swapped seats')},close,done:()=>{S.sc[U.sheet.p].on=true;close()},
  'more-tab':v=>{U.more=v;document.querySelector('.bd').scrollTop=0;U.sure=null},
@@ -218,13 +228,16 @@ const A={
  opback:()=>{const c=S.sc[U.sheet.p],o=c.ops.pop();if(o)put(c,...o)},
  clear:()=>{const p=U.sheet.p;S.sc[p]=blank();if(S.win===p)S.win=-1},
  lim:()=>{const c=S.sc[U.sheet.p];c.lim=!c.lim;c.on=true},
- won:()=>{const p=U.sheet.p;S.win=S.win===p?-1:p},
+ won:()=>{const p=U.sheet.p;S.win=S.win===p?-1:p;S.sc.forEach(c=>c.pw=0)},pw:v=>{const c=S.sc[U.sheet.p];c.pw=c.pw===+v?0:+v;c.on=true},
  roll:()=>{const s={k:'dice',v:Array.from({length:S.r.dice},d6)};if(U.sheet?.k==='dice')U.sheet=s;else open(s)},
  settle:()=>{if(S.win<0)return open({k:'draw'});if(!score(S.win)){open({k:'score',p:S.win});return toast(S.names[S.win]+' still needs a score')}
   U.settle=true},
  back:()=>{U.settle=false},
- confirm:()=>{if(!U.settle)return;const w=S.win;record(`${handName()}: ${S.names[w]} won with ${num(score(w))}`,nets(payments()));nextHand(w===S.banker&&S.r.stayWin)},
- drawn:()=>{record(`${handName()}: drawn`,[0,0,0,0]);U.sheet=null;nextHand(S.r.stayDraw)},
+ confirm:()=>{if(!U.settle)return;const w=S.win,b=S.bal,bk=w===S.banker,run=bk?(S.streak||0)+1:0,pw=flat(w);
+  record(`${handName()}: ${S.names[w]} won with ${num(score(w))}${pw?`, ${FN[pw]}`:''}`,nets(payments()));S.streak=run;
+  const done=nextHand(bk&&S.r.stayWin),champ=S.r.streak&&run>=S.r.streak?w:null;if(champ!=null)S.streak=0;finish(b,done,champ)},
+ drawn:v=>{const b=S.bal;record(`${handName()}: drawn`,[0,0,0,0]);S.streak=0;U.sheet=null;finish(b,nextHand(v==='stay'))},
+ overundo:()=>{U.sheet=null;U.sure=null;A.undo()},
  undo:()=>{const e=S.log.pop();if(e){Object.assign(S,e.was);toast('Undone: '+e.title)}},
  add:t=>{S.r[t].push(['New item',2])},
  del:v=>{const [t,j]=v.split('-');S.r[t].splice(+j,1);forget()},
@@ -251,6 +264,7 @@ const boot=d=>{let o=d?.S;if(!good(o))try{o=JSON.parse(localStorage.getItem(KEY)
  if(!(o.r.v>=8)){o.r.v=8;o.r.pts?.forEach(p=>{if(p[0]==='Pong'&&p[1]===2)p[1]=4})}
  if(!(o.r.v>=9)){o.r.v=9;const k=(o.r.pts||[]).findIndex(p=>p[0]==='Special pong');
   if(k>=0){o.r.pts.splice(k,1);const fix=c=>{const n={};for(const x in c.n){const j=+x.slice(1);if(j!==k)n['p'+(j>k?j-1:j)]=c.n[x]}c.n=n;c.ops=[]};o.sc.forEach(fix);o.log?.forEach(e=>e.was?.sc?.forEach(fix))}}
+ if(!(o.r.v>=10)){o.r.v=10;for(const x of RULES.pts.slice(2))if(!o.r.pts?.some(p=>p[0]===x[0]))o.r.pts?.push([...x]);if(o.r.stayDraw===false)o.r.draw='pass';delete o.r.stayDraw}
  S={...S,...o,r:{...clone(RULES),...o.r}};if(d?.U)U=d.U}render()};
 boot();
 // Keep the screen on during play, ask the browser to keep the saved game, and work offline
