@@ -72,7 +72,7 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-i
 .card button.win[aria-pressed=true]{background:#b8261f;border-color:#b8261f;color:#fff}
 .ft button{min-height:50px}.ft .go{flex:1}.ft{align-items:stretch}.ft small{display:block;font-weight:400;font-size:13px}.fin{margin:12px 0}.fin div{display:grid;grid-template-columns:minmax(0,1fr) auto 84px;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}.fin span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fin b{font-size:22px}.fin small{text-align:right;color:var(--soft)}
 .calc{display:grid;gap:10px 18px}.col{display:grid;gap:10px;align-content:start}
-@container face (min-aspect-ratio:1/1){.calc{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr}.steps{grid-area:1/2/3/3}}.calc{row-gap:0}.pw button{flex:1;padding:4px;font-size:15px}.dbl .st{border:0}.steps .st:last-child{border-bottom:1px solid var(--line)!important}
+@container face (min-aspect-ratio:1/1){.calc{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr}.steps{grid-area:1/2/3/3}}.calc{row-gap:0}.spc{display:grid;gap:6px;align-content:start;padding-top:10px}@container face (min-aspect-ratio:1/1){.spc{padding:0}}.spc button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left}#won,#sp{padding:4px 8px;font-size:15px}.dbl .st{border:0}.steps .st:last-child{border-bottom:1px solid var(--line)!important}
 .sum{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-bottom:2px solid var(--line);padding-bottom:6px}
 .sum span{color:var(--soft)}.sum sup{font-weight:700;color:var(--text)}.sum b{font-size:42px;line-height:1.05}
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.row>span{flex:1}.row>output{width:40px;text-align:center;font-weight:700;font-size:22px}
@@ -111,15 +111,16 @@ const bonus=i=>S.win===i?S.r.win:0;
 const raw=i=>S.r.pts.reduce((t,[,v],j)=>t+v*(S.sc[i].n['p'+j]||0),S.sc[i].b);
 const base=i=>Math[S.r.tens==='near'?'round':'ceil'](raw(i)/10)*10;
 const dd=i=>S.r.maxd?Math.min(S.sc[i].d,S.r.maxd):S.sc[i].d;
-// Peng-Wu pays a flat amount: 1 is the ordinary hand, 2 is all in one suit
-const flat=i=>S.win===i?S.sc[i].pw||0:0,FN=['','Peng-Wu','One-suit Peng-Wu'];
-const score=i=>{const c=S.sc[i],L=S.r.limit,pw=flat(i);if(pw)return pw===1?S.r.pw:S.r.pws;if(c.lim&&L)return L;const v=(base(i)+bonus(i))*2**dd(i);return L?Math.min(L,v):v};
+// Special hands: 1 and 2 are Peng-Wu, which pays a flat amount; 3 and 4 sweep the table and take every balance
+const flat=i=>S.win===i?S.sc[i].pw||0:0,FN=['','Peng-Wu','One-suit Peng-Wu','13 wonders','One dragon'];
+const left=i=>Math.max(0,S.bal[i]);
+const score=i=>{const c=S.sc[i],L=S.r.limit,pw=flat(i);if(pw)return pw===1?S.r.pw:pw===2?S.r.pws:ALL.reduce((t,j)=>j===i?t:t+left(j),0);if(c.lim&&L)return L;const v=(base(i)+bonus(i))*2**dd(i);return L?Math.min(L,v):v};
 const has=i=>S.sc[i].on;
 
 // Every payment for the hand, as {f:payer, t:receiver, a:amount}
 function payments(){
  const w=S.win,out=[],m=(a,b)=>a===S.banker||b===S.banker?S.r.bank:1,add=(f,t,a)=>{if(a<0)[f,t,a]=[t,f,-a];if(a)out.push({f,t,a})};
- const los=ALL.filter(i=>i!==w);
+ const los=ALL.filter(i=>i!==w);if(flat(w)>2){for(const i of los)add(i,w,left(i));return out}
  for(const i of los)add(i,w,score(w)*(flat(w)===2?1:m(i,w)));
  if(!S.r.exempt)for(const i of los)add(w,i,score(i)*m(i,w));
  if(S.r.losers)los.forEach((a,x)=>los.slice(x+1).forEach(b=>add(b,a,(score(a)-score(b))*m(a,b))));
@@ -133,9 +134,9 @@ function nextHand(stay){let done=false;
  if(stay)S.rep++;else{S.rep=0;S.banker=(S.banker+sgn()+4)%4;if(S.banker===S.first){S.round=(S.round+1)%S.r.rounds;done=!S.round;if(S.round)toast(W[S.round]+' round begins')}}
  S.sc=ALL.map(blank);S.win=-1;U.settle=false;return done}
 // The game also ends when someone runs out, or the banker wins seven in a row
-function finish(before,done,champ){
+function finish(before,done,champ,sweep){
  const out=S.r.bust?ALL.filter(i=>S.bal[i]<=0&&before[i]>0):[];
- const why=champ!=null?`${S.names[champ]} won ${S.r.streak} hands in a row as banker and is the overall winner.`:out.length?`${out.map(i=>S.names[i]).join(' and ')} ran out of points.`:done?'All the rounds have been played.':'';
+ const why=sweep?sweep:champ!=null?`${S.names[champ]} won ${S.r.streak} hands in a row as banker and is the overall winner.`:out.length?`${out.map(i=>S.names[i]).join(' and ')} ran out of points.`:done?'All the rounds have been played.':'';
  if(why)open({k:'over',why})}
 const handName=()=>`${W[S.round]} round, hand ${handNo()}`;
 let tt;function toast(m){$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2200)}
@@ -150,8 +151,8 @@ function board(){document.documentElement.dataset.table=S.r.table;
  for(const i of ALL){const el=$('s'+i),bk=i===S.banker;el.className='seat'+(U.settle?' settling':'')+(bk?' bank':'');el.setAttribute('aria-label',S.names[i]);
   const tile=`<button class="tile" id="t${i}" data-a="player" data-v="${i}" aria-label="${W[wind(i)]}, settings for ${esc(S.names[i])}">${gl(wind(i))}</button>`,nm=`${esc(S.names[i])}`;
   let h;
-  if(U.settle){const ls=ps.filter(p=>p.f===i||p.t===i).map(p=>p.f===i?`Pay <b>${num(p.a)}</b> to ${esc(S.names[p.t])}`:`Get <b>${num(p.a)}</b> from ${esc(S.names[p.f])}`);
-   h=`<div class="who"><span class="nm">${nm}${i===S.win?', winner':''}</span><div class="bal">${sg(nt[i])}</div><div class="sub">New balance ${num(S.bal[i]+nt[i])}${S.r.losers&&i!==S.win&&!has(i)?'<br>No score entered, counted as 0':''}</div></div><div class="lines">${ls.map(l=>`<div>${l}</div>`).join('')||'Nothing to pay'}</div>`}
+  if(U.settle){const ls=ps.filter(p=>p.f===i||p.t===i).map(p=>p.f===i?`<b>−${num(p.a)}</b> ${esc(S.names[p.t])}`:`<b>+${num(p.a)}</b> ${esc(S.names[p.f])}`);
+   h=`<div class="who"><span class="nm">${nm}${i===S.win?', winner':''}</span><div class="bal">${sg(nt[i])}</div><div class="sub">New balance ${num(S.bal[i]+nt[i])}${S.r.losers&&i!==S.win&&!has(i)&&flat(S.win)<3?'<br>No score entered, counted as 0':''}</div></div><div class="lines">${ls.map(l=>`<div>${l}</div>`).join('')||'Nothing to pay'}</div>`}
   else{const sub=i===S.win?`<b>Mahjong ${num(score(i))}</b>`:has(i)?`${formula(i)} = <b>${num(score(i))}</b>`:`${W[wind(i)]}${bk?', banker':''}${S.last?.[i]?` (last ${sg(S.last[i])})`:''}`;
    h=`${tile}<div class="who"><button class="nm" id="n${i}" data-a="player" data-v="${i}" aria-label="Settings for ${nm}">${nm}</button><div class="bal">${num(S.bal[i])}</div><div class="sub">${sub}</div></div><div class="acts"><button id="sc${i}" data-a="score" data-v="${i}">Score</button>${S.r.once.map(([n],j)=>`<button class="two" id="ko${i}-${j}" data-a="kong" data-v="${i}-${j}">${n}</button>`).join('')}</div>`}
   el.innerHTML=face(rot(i),`<div class="in">${h}</div>`)}
@@ -163,12 +164,12 @@ const step=(k,l,v,by,sub='')=>`<div class="st"><span>${esc(l)}${sub?`<small>${su
 const others=p=>ALL.filter(i=>i!==p).map(i=>[i,S.names[i]]);
 const hd=(t,x='')=>`<div class="hd"><h2>${t}</h2>${x}<button id="x" data-a="close">Close</button></div>`;
 
-function scoreSheet(p){const c=S.sc[p],w=S.win===p;
+function scoreSheet(p){const c=S.sc[p],w=S.win===p,sp=!!(U.sheet.sp||flat(p));
  return hd(`${esc(S.names[p])}'s score`,`<button id="clr" data-a="clear">Clear</button>`)+`<div class="bd"><div class="calc"><div class="col">
  <div class="sum"><span>${formula(p)}</span><b>${num(score(p))}</b></div>
- <div class="row"><button class="win" style="flex:1" id="won" data-a="won" aria-pressed="${w}">I went mahjong${S.r.win?' +'+S.r.win:''}</button>${S.r.limit?`<button id="lim" data-a="lim" aria-pressed="${c.lim}">Limit hand</button>`:''}</div>
- ${w?`<div class="row pw">${[1,2].map(k=>`<button id="pw${k}" data-a="pw" data-v="${k}" aria-pressed="${c.pw===k}">${k===1?'Peng-Wu '+num(S.r.pw):'One suit '+num(S.r.pws)}</button>`).join('')}</div>`:''}
- </div>${flat(p)?`<p class="note">Flat score. Points, doubles and the ${S.r.win} for winning aren’t added.</p>`:`<div class="steps">${S.r.pts.map(([n,v],j)=>step('p'+j,n,c.n['p'+j]||0,1,`+${v} each`)).join('')}${step('b','Extra',c.b,10,'10 each')}</div><div class="dbl">${step('d','Doubles',c.d,1)}${raw(p)!==base(p)?`<p class="note">${raw(p)} points, counts as ${base(p)}</p>`:''}</div>`}</div></div>
+ <div class="row"><button class="win" style="flex:1" id="won" data-a="won" aria-pressed="${w}">I went mahjong${S.r.win?' +'+S.r.win:''}</button><button id="sp" data-a="sp" aria-pressed="${sp}">Special score</button>${S.r.limit?`<button id="lim" data-a="lim" aria-pressed="${c.lim}">Limit hand</button>`:''}</div>
+ 
+ </div>${sp?`<div class="spc">${[1,2,3,4].map(k=>`<button id="pw${k}" data-a="pw" data-v="${k}" aria-pressed="${flat(p)===k}"><span>${FN[k]}</span><b>${k===1?num(S.r.pw):k===2?num(S.r.pws):'Takes all'}</b></button>`).join('')}<p class="note">${flat(p)>2?'Sweeps the table: everyone pays all they have left and the game ends.':'Replaces the normal score. No points, doubles or winning bonus are added.'}</p></div>`:`<div class="steps">${S.r.pts.map(([n,v],j)=>step('p'+j,n,c.n['p'+j]||0,1,`+${v} each`)).join('')}${step('b','Extra',c.b,10,'10 each')}</div><div class="dbl">${step('d','Doubles',c.d,1)}${raw(p)!==base(p)?`<p class="note">${raw(p)} points, counts as ${base(p)}</p>`:''}</div>`}</div></div>
  <div class="ft"><button id="opb" data-a="opback" ${c.ops.length?'':'disabled'}>Undo</button><button class="go" id="done" data-a="done">Done, ${num(score(p))}</button></div>`}
 const inp=(id,l,v,x='type="number" inputmode="numeric" min="0"')=>`<label for="${id}">${l}<input id="${id}" ${x} value="${esc(v)}"></label>`;
 const chk=(id,l)=>`<label for="r-${id}">${l}<input type="checkbox" id="r-${id}" ${S.r[id]?'checked':''}></label>`;
@@ -226,16 +227,17 @@ const A={
  step:v=>{const [k,x]=v.split(':'),c=S.sc[U.sheet.p],old=k==='b'||k==='d'?c[k]:c.n[k]||0,to=Math.max(0,Math.min(k==='b'?9990:k==='d'?13:99,old+ +x));if(to===old)return;
   put(c,k,to);c.ops.push([k,old]);c.lim=false;c.on=true},
  opback:()=>{const c=S.sc[U.sheet.p],o=c.ops.pop();if(o)put(c,...o)},
- clear:()=>{const p=U.sheet.p;S.sc[p]=blank();if(S.win===p)S.win=-1},
+ clear:()=>{const p=U.sheet.p;U.sheet.sp=false;S.sc[p]=blank();if(S.win===p)S.win=-1},
  lim:()=>{const c=S.sc[U.sheet.p];c.lim=!c.lim;c.on=true},
- won:()=>{const p=U.sheet.p;S.win=S.win===p?-1:p;S.sc.forEach(c=>c.pw=0)},pw:v=>{const c=S.sc[U.sheet.p];c.pw=c.pw===+v?0:+v;c.on=true},
+ won:()=>{const p=U.sheet.p;S.win=S.win===p?-1:p;U.sheet.sp=false;S.sc.forEach(c=>c.pw=0)},
+ sp:()=>{const s=U.sheet;if(s.sp||flat(s.p)){s.sp=false;S.sc[s.p].pw=0}else s.sp=true},pw:v=>{const p=U.sheet.p,c=S.sc[p],k=flat(p)===+v?0:+v;S.sc.forEach(x=>x.pw=0);S.win=p;U.sheet.sp=true;c.pw=k;c.on=true},
  roll:()=>{const s={k:'dice',v:Array.from({length:S.r.dice},d6)};if(U.sheet?.k==='dice')U.sheet=s;else open(s)},
- settle:()=>{if(S.win<0)return open({k:'draw'});if(!score(S.win)){open({k:'score',p:S.win});return toast(S.names[S.win]+' still needs a score')}
+ settle:()=>{if(S.win<0)return open({k:'draw'});if(!flat(S.win)&&!score(S.win)){open({k:'score',p:S.win});return toast(S.names[S.win]+' still needs a score')}
   U.settle=true},
  back:()=>{U.settle=false},
  confirm:()=>{if(!U.settle)return;const w=S.win,b=S.bal,bk=w===S.banker,run=bk?(S.streak||0)+1:0,pw=flat(w);
   record(`${handName()}: ${S.names[w]} won with ${num(score(w))}${pw?`, ${FN[pw]}`:''}`,nets(payments()));S.streak=run;
-  const done=nextHand(bk&&S.r.stayWin),champ=S.r.streak&&run>=S.r.streak?w:null;if(champ!=null)S.streak=0;finish(b,done,champ)},
+  const done=nextHand(bk&&S.r.stayWin),champ=S.r.streak&&run>=S.r.streak?w:null;if(champ!=null)S.streak=0;finish(b,done,champ,pw>2?`${S.names[w]} swept the table with ${FN[pw]}.`:'')},
  drawn:v=>{const b=S.bal;record(`${handName()}: drawn`,[0,0,0,0]);S.streak=0;U.sheet=null;finish(b,nextHand(v==='stay'))},
  overundo:()=>{U.sheet=null;U.sure=null;A.undo()},
  undo:()=>{const e=S.log.pop();if(e){Object.assign(S,e.was);toast('Undone: '+e.title)}},
