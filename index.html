@@ -78,7 +78,7 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-i
 .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.row>span{flex:1}.row>output{width:40px;text-align:center;font-weight:700;font-size:22px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}.seg button{padding:4px;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .melds{display:grid;grid-template-columns:86px minmax(0,1fr) minmax(0,1fr);gap:6px;align-content:start;align-items:center;padding-top:8px}.melds h3{margin:0;font-size:14px;text-align:center}.rl{font-weight:600;line-height:1.15}.rl small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
-.more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-content:start;padding-top:12px}
+.more .cell:last-child{grid-column:1/-1}.more{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-content:start;padding-top:12px}
 .cell{display:grid;grid-template-columns:38px minmax(0,1fr)}.cell button{min-height:48px;padding:3px 6px}.cell button:first-child{border-radius:10px 0 0 10px;border-right:0;font-size:22px;padding:0}.cell button:last-child{border-radius:0 10px 10px 0;display:flex;align-items:center;justify-content:center;gap:8px;line-height:1.15}.cell b{font-size:20px;flex:none}.cell button:disabled{opacity:1;color:color-mix(in srgb,var(--soft) 60%,transparent)}
 .melds .cell{grid-template-columns:34px minmax(0,1fr)}.melds .cell button:last-child{gap:4px;padding:2px}.melds .cell span{font-size:17px}.melds .on span{font-size:14px!important}.melds .cell b{font-size:19px}.more .cell span{font-size:14px}.more .cell button:last-child{justify-content:space-between}
 .card .cell.on button:last-child{background:var(--go);color:var(--goink);border-color:var(--go)}
@@ -105,9 +105,9 @@ h3{font-size:16px;margin:4px 0 2px}.note{font-size:14px;color:var(--soft)}
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const W=['East','South','West','North'],G=['東','南','西','北'],KEY='mahjong-table-v1',ALL=[0,1,2,3];
 const clone=o=>JSON.parse(JSON.stringify(o));
-const RULES={v:11,start:6000,win:50,limit:0,tens:'up',bank:2,exempt:true,losers:true,once:[['Kong',300],['Am kong',600]],onceBank:false,maxd:0,rounds:4,dir:'anti',dice:3,table:'jade',glyph:'zh',pw:500,pws:4000,streak:7,bust:true,draw:'ask',stayWin:true,face:true,
+const RULES={v:12,start:6000,win:50,limit:0,tens:'up',bank:2,exempt:true,losers:true,once:[['Kong',300],['Am kong',600]],onceBank:false,maxd:0,rounds:4,dir:'anti',dice:3,table:'jade',glyph:'zh',pw:500,pws:4000,streak:7,bust:true,draw:'ask',stayWin:true,face:true,
  pts:[['Pong 2 to 8, declared',2],['Pong 2 to 8, concealed',4],['Special pong, declared',4],['Special pong, concealed',8],['Kong 2 to 8, declared',8],['Kong 2 to 8, concealed',16],['Special kong, declared',16],['Special kong, concealed',32],['Flower or animal',4],['Special eye',2]],own:[]};
-const blank=()=>({b:0,d:0,n:{},ops:[],lim:false,on:false,pw:0});
+const blank=()=>({d:0,n:{},ops:[],lim:false,on:false,pw:0});
 const fresh=(names,r)=>({names,r,bal:ALL.map(()=>r.start),banker:0,first:0,round:0,rep:0,streak:0,sc:ALL.map(blank),win:-1,last:null,log:[]});
 let S=fresh(['Player 1','Player 2','Player 3','Player 4'],clone(RULES)),U={sheet:null,settle:false};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
@@ -116,7 +116,7 @@ const bonus=i=>S.win===i?S.r.win:0;
 // Points 0 to 7 are the declared and concealed sets, 8 is flowers and animals, 9 is the winner's special eye
 const EYE=9,ROWS=[['Pong','2 to 8'],['Pong','1, 9, wind, dragon'],['Kong','2 to 8'],['Kong','1, 9, wind, dragon']];
 const cnt=(i,k)=>k==='p'+EYE&&S.win!==i?0:S.sc[i].n[k]||0;
-const raw=i=>S.r.pts.reduce((t,[,v],j)=>t+v*cnt(i,'p'+j),S.sc[i].b)+S.r.own.reduce((t,[,v],j)=>t+v*cnt(i,'o'+j),0);
+const raw=i=>S.r.pts.reduce((t,[,v],j)=>t+v*cnt(i,'p'+j),0)+S.r.own.reduce((t,[,v],j)=>t+v*cnt(i,'o'+j),0);
 const base=i=>Math[S.r.tens==='near'?'round':'ceil'](raw(i)/10)*10;
 const dd=i=>S.r.maxd?Math.min(S.sc[i].d,S.r.maxd):S.sc[i].d;
 // Special hands: 1 and 2 are Peng-Wu, which pays a flat amount; 3 and 4 sweep the table and take every balance
@@ -168,7 +168,7 @@ function board(){document.documentElement.dataset.table=S.r.table;
  :`<button class="tile" id="rt" data-a="winds" aria-label="Change winds and banker">${gl(S.round)}</button><div><h1>${W[S.round]} round</h1><p>Hand ${handNo()} of 4${S.rep?`, repeat ${S.rep}`:''}</p></div><div class="b"><button class="main" id="settle" data-a="settle">Settle hand</button><button id="roll" data-a="roll">Dice</button><button id="undo" data-a="undo" ${S.log.length?'':'disabled'}>Undo</button><button id="more" style="grid-column:1/-1" data-a="more">Settings</button></div>`}
 
 const seg=(a,opts,cur,cls='')=>`<div class="seg">${opts.map(([v,l])=>`<button class="${cls}" id="${a}-${v}" data-a="${a}" data-v="${v}" aria-pressed="${String(v)===String(cur)}">${esc(l)}</button>`).join('')}</div>`;
-const cell=(k,l,n,by,o={})=>`<div class="cell ${n?'on':''}"><button id="${k}-" data-a="step" data-v="${k}:${-by}" ${n?'':'disabled'} aria-label="${esc(o.say||l)}, one less">−</button><button id="${k}+" data-a="step" data-v="${k}:${by}" ${o.off?'disabled':''} aria-label="${esc(o.say||l)}, ${n} counted, add one"><span>${esc(l)}</span>${n?`<b>${o.show??'×'+n}</b>`:''}</button></div>`;
+const cell=(k,l,n,by,o={})=>`<div class="cell ${n?'on':''}"><button id="${k}-" data-a="step" data-v="${k}:${-by}" ${n?'':'disabled'} aria-label="${esc(o.say||l)}, one less">−</button><button id="${k}+" data-a="step" data-v="${k}:${by}" ${o.off?'disabled':''} aria-label="${esc(o.say||l)}, ${n} counted, add one"><span>${esc(l)}</span>${n?`<b>${'×'+n}</b>`:''}</button></div>`;
 const others=p=>ALL.filter(i=>i!==p).map(i=>[i,S.names[i]]);
 const hd=(t,x='')=>`<div class="hd"><h2>${t}</h2>${x}<button id="x" data-a="close">Close</button></div>`;
 
@@ -178,7 +178,7 @@ function scoreSheet(p){const c=S.sc[p],w=S.win===p,sp=!!(U.sheet.sp||flat(p));
  <div class="row"><button class="win" style="flex:1" id="won" data-a="won" aria-pressed="${w}">I went mahjong${S.r.win?' +'+S.r.win:''}</button><button id="sp" data-a="sp" aria-pressed="${sp}">Special score</button>${S.r.limit?`<button id="lim" data-a="lim" aria-pressed="${c.lim}">Limit hand</button>`:''}</div>
  
  </div>${sp?`<div class="spc">${[1,2,3,4].map(k=>`<button id="pw${k}" data-a="pw" data-v="${k}" aria-pressed="${flat(p)===k}"><span>${FN[k]}</span><b>${k===1?num(S.r.pw):k===2?num(S.r.pws):'Takes all'}</b></button>`).join('')}<p class="note">${flat(p)>2?'Sweeps the table: everyone pays all they have left and the game ends.':'Replaces the normal score. No points, doubles or winning bonus are added.'}</p></div>`:`<div class="melds"><i></i><h3>Declared</h3><h3>Concealed</h3>${ROWS.map(([a,b],j)=>`<div class="rl">${a}<small>${b}</small></div>${[0,1].map(q=>{const k=j*2+q,[n,v]=S.r.pts[k];return cell('p'+k,'+'+v,cnt(p,'p'+k),1,{say:n})}).join('')}`).join('')}</div>
- <div class="more">${cell('p8','Flower or animal +'+S.r.pts[8][1],cnt(p,'p8'),1)}${cell('p9',w?'Special eye +'+S.r.pts[9][1]:'Special eye, winner only',cnt(p,'p9'),1,{off:!w})}${S.r.own.map(([n,v],j)=>cell('o'+j,n+' +'+v,cnt(p,'o'+j),1)).join('')}${cell('b','Extra +10',c.b/10,10,{show:c.b})}${cell('d','Doubles',c.d,1)}</div>`}</div></div>
+ <div class="more">${cell('p8','Flower or animal +'+S.r.pts[8][1],cnt(p,'p8'),1)}${cell('p9',w?'Special eye +'+S.r.pts[9][1]:'Special eye, winner only',cnt(p,'p9'),1,{off:!w})}${S.r.own.map(([n,v],j)=>cell('o'+j,n+' +'+v,cnt(p,'o'+j),1)).join('')}${cell('d','Doubles',c.d,1)}</div>`}</div></div>
  <div class="ft"><button id="opb" data-a="opback" ${c.ops.length?'':'disabled'}>Undo</button><button class="go" id="done" data-a="done">Done, ${num(score(p))}</button></div>`}
 const inp=(id,l,v,x='type="number" inputmode="numeric" min="0"')=>`<label for="${id}">${l}<input id="${id}" ${x} value="${esc(v)}"></label>`;
 const chk=(id,l)=>`<label for="r-${id}">${l}<input type="checkbox" id="r-${id}" ${S.r[id]?'checked':''}></label>`;
@@ -219,7 +219,7 @@ function sheet(){const s=U.sheet,o=$('ov');$('board').inert=!!s;if(!s){o.hidden=
 function render(){const id=document.activeElement?.id;board();sheet();save();if(id)$(id)?.focus({preventScroll:true})}
 const open=s=>{$('toast').classList.remove('on');U.sheet=s;U.sure=null;$('ov').hidden=true;render();$('x')?.focus({preventScroll:true})};
 const close=()=>{const s=U.sheet;U.sheet=null;U.sure=null;render();$(s?.p!=null?(s.k==='player'?'t':'sc')+s.p:s?.k==='more'?'more':s?.k==='dice'?'roll':'settle')?.focus({preventScroll:true})};
-const put=(c,k,v)=>{if(k==='b'||k==='d')c[k]=v;else if(v)c.n[k]=v;else delete c.n[k]};
+const put=(c,k,v)=>{if(k==='d')c[k]=v;else if(v)c.n[k]=v;else delete c.n[k]};
 const forget=()=>S.sc.forEach(c=>{c.n={};c.ops=[]});
 
 const A={
@@ -233,7 +233,7 @@ const A={
   for(const e of S.log){if(e.d!==S.last)x(e.d);w(e.was)}
   close();toast(S.names[a]+' and '+S.names[b]+' swapped seats')},close,done:()=>{S.sc[U.sheet.p].on=true;close()},
  'more-tab':v=>{U.more=v;document.querySelector('.bd').scrollTop=0;U.sure=null},
- step:v=>{const [k,x]=v.split(':'),c=S.sc[U.sheet.p],old=k==='b'||k==='d'?c[k]:c.n[k]||0,to=Math.max(0,Math.min(k==='b'?9990:k==='d'?13:k==='p'+EYE?1:99,old+ +x));if(to===old)return;
+ step:v=>{const [k,x]=v.split(':'),c=S.sc[U.sheet.p],old=k==='d'?c[k]:c.n[k]||0,to=Math.max(0,Math.min(k==='d'?13:k==='p'+EYE?1:99,old+ +x));if(to===old)return;
   put(c,k,to);c.ops.push([k,old]);c.lim=false;c.on=true},
  opback:()=>{const c=S.sc[U.sheet.p],o=c.ops.pop();if(o)put(c,...o)},
  clear:()=>{const p=U.sheet.p;U.sheet.sp=false;S.sc[p]=blank();if(S.win===p)S.win=-1},
@@ -280,6 +280,7 @@ const boot=d=>{let o=d?.S;if(!good(o))try{o=JSON.parse(localStorage.getItem(KEY)
   old.forEach((q,j)=>{if(to[q[0]])map['p'+j]=to[q[0]];else if(!RULES.pts.some(x=>x[0]===q[0])){map['p'+j]='o'+own.length;own.push(q)}});
   const fix=c=>{const n={};for(const k in c.n)if(map[k])n[map[k]]=c.n[k];c.n=n;c.ops=[]};
   o.sc.forEach(fix);o.log?.forEach(e=>e.was?.sc?.forEach(fix));o.r.pts=clone(RULES.pts);o.r.own=own;if(d?.U)d.U.sheet=null}
+ if(!(o.r.v>=12)){o.r.v=12;const fix=c=>{delete c.b;c.ops=[]};o.sc.forEach(fix);o.log?.forEach(e=>e.was?.sc?.forEach(fix))}
  S={...S,...o,r:{...clone(RULES),...o.r}};if(d?.U)U=d.U}render()};
 boot();
 // Keep the screen on during play, ask the browser to keep the saved game, and work offline
